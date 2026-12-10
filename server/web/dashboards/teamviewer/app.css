@@ -11,7 +11,6 @@
   --comfort-ok: #336a4b;
   --comfort-temp: #993c53;
   --comfort-air: #735c2d;
-  --comfort-ink: #fff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,7 +18,6 @@
     --comfort-ok: #639a7a;
     --comfort-temp: #bb7184;
     --comfort-air: #b8a56a;
-    --comfort-ink: #221c2d;
   }
 }
 
@@ -232,21 +230,15 @@ main {
 
 .b-temp {
   --comfort-fill: var(--comfort-temp);
-  --comfort-pattern: repeating-linear-gradient(135deg, transparent 0 3px, var(--comfort-ink) 3px 5px);
 }
 
 .b-air {
   --comfort-fill: var(--comfort-air);
-  --comfort-pattern: radial-gradient(circle, var(--comfort-ink) 1.2px, transparent 1.6px);
-  --comfort-pattern-size: 6px 6px;
 }
 
 .strip i,
 #strip-legend .key::before {
   background-color: var(--comfort-fill, transparent);
-  background-image: var(--comfort-pattern, none);
-  background-position: center;
-  background-size: var(--comfort-pattern-size, auto);
 }
 
 .strip .b-none {
