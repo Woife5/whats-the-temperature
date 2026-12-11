@@ -28,6 +28,7 @@ type latestJSON struct {
 	TS          int64    `json:"ts"`
 	Temperature float64  `json:"temperature"`
 	Humidity    *float64 `json:"humidity"`
+	AbsHumidity *float64 `json:"abs_humidity"`
 	RSSI        *int64   `json:"rssi"`
 }
 
@@ -56,12 +57,7 @@ func (s *Server) latest(ctx context.Context, d store.Device) (*latestJSON, error
 	if err != nil {
 		return nil, err
 	}
-	return &latestJSON{
-		TS:          sm.TS,
-		Temperature: sm.Temperature,
-		Humidity:    sm.Humidity,
-		RSSI:        sm.RSSI,
-	}, nil
+	return sampleJSON(sm), nil
 }
 
 func (s *Server) internalError(w http.ResponseWriter, msg string, err error) {

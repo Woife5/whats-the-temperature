@@ -228,7 +228,13 @@ type sampleRangeJSON struct {
 }
 
 func sampleJSON(sm store.Sample) *latestJSON {
-	return &latestJSON{TS: sm.TS, Temperature: sm.Temperature, Humidity: sm.Humidity, RSSI: sm.RSSI}
+	return &latestJSON{
+		TS:          sm.TS,
+		Temperature: sm.Temperature,
+		Humidity:    sm.Humidity,
+		AbsHumidity: store.AbsoluteHumidity(sm.Temperature, sm.Humidity),
+		RSSI:        sm.RSSI,
+	}
 }
 
 // sampleRange reads ?from&to (unix seconds, half-open) and checks the device exists.

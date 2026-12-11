@@ -7,6 +7,7 @@
   const series = [
     { key: "temperature", el: "chart-temperature", label: "Temperature", unit: " °C", digits: 1, color: "#ef4444" },
     { key: "humidity", el: "chart-humidity", label: "Humidity", unit: " %", digits: 0, color: "#3b82f6" },
+    { key: "abs_humidity", el: "chart-abs-humidity", label: "Absolute humidity", unit: " g/m³", digits: 1, color: "#14b8a6" },
   ];
   let range = { hours: 24, step: 300 };
   let data = null;
@@ -53,6 +54,7 @@
     const l = await dev.latest();
     $("now-temperature").textContent = fmt(l && l.temperature, 1, " °C");
     $("now-humidity").textContent = fmt(l && l.humidity, 0, " %");
+    $("now-abs-humidity").textContent = fmt(l && l.abs_humidity, 1, " g/m³");
     latestTs = l ? l.ts : null;
     renderUpdated();
   }
@@ -105,7 +107,7 @@
     const out = [];
     for (const p of pts) {
       const prev = out[out.length - 1];
-      if (prev && p.ts - prev.ts > maxGap) out.push({ ts: prev.ts + 1, temperature: null, humidity: null });
+      if (prev && p.ts - prev.ts > maxGap) out.push({ ts: prev.ts + 1, temperature: null, humidity: null, abs_humidity: null });
       out.push(p);
     }
     return out;
