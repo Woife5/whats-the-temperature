@@ -198,10 +198,10 @@ func TestBucketAveraging(t *testing.T) {
 	if len(pts) != 2 {
 		t.Fatalf("pts = %+v", pts)
 	}
-	if pts[0].TS != 0 || pts[0].Temperature != 22.75 || *pts[0].Humidity != 50 {
+	if pts[0].TS != 0 || pts[0].Temperature != 22.75 || *pts[0].Humidity != 50 || *pts[0].AbsHumidity != 10.13 {
 		t.Fatalf("bucket 0 = %+v", pts[0])
 	}
-	if pts[1].TS != 600 || pts[1].Temperature != 5 || pts[1].Humidity != nil {
+	if pts[1].TS != 600 || pts[1].Temperature != 5 || pts[1].Humidity != nil || pts[1].AbsHumidity != nil {
 		t.Fatalf("bucket 1 = %+v", pts[1])
 	}
 

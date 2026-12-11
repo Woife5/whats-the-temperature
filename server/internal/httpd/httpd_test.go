@@ -242,7 +242,7 @@ func TestIngestAndViewEndToEnd(t *testing.T) {
 	}
 
 	l := decode[latestJSON](t, e.do(req{path: "/api/devices/wtt-a/latest", https: true, cookie: c}))
-	if l.TS != start+120 || l.Temperature != 22 || *l.Humidity != 47.2 || *l.RSSI != -61 {
+	if l.TS != start+120 || l.Temperature != 22 || *l.Humidity != 47.2 || *l.AbsHumidity != 9.16 || *l.RSSI != -61 {
 		t.Fatalf("latest = %+v", l)
 	}
 

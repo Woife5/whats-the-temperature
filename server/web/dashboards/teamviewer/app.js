@@ -89,14 +89,15 @@
       const values = el("div", "tile-values");
       const temp = el("span", "tile-temp", "–");
       const hum = el("span", "tile-hum", "–");
-      values.append(temp, hum);
+      const abs = el("span", "tile-abs");
+      values.append(temp, hum, abs);
       const status = el("div", "tile-status", "Loading…");
       const tempScale = buildScale("Temperature", SCALE.temp, COMFORT.tempMin, COMFORT.tempMax, "°");
       const humScale = buildScale("Humidity", SCALE.hum, COMFORT.humMin, COMFORT.humMax, " %");
       const seen = el("div", "tile-seen muted");
       tile.append(name, values, status, tempScale.root, humScale.root, seen);
       box.append(tile);
-      s.tile = { root: tile, temp, hum, status, tempScale, humScale, seen };
+      s.tile = { root: tile, temp, hum, abs, status, tempScale, humScale, seen };
     }
   }
 
@@ -134,6 +135,7 @@
       const h = l && l.humidity;
       s.tile.temp.textContent = fmt(t, 1) + "°";
       s.tile.hum.textContent = h == null ? "" : fmt(h, 0) + " %";
+      s.tile.abs.textContent = l && l.abs_humidity != null ? fmt(l.abs_humidity, 1) + " g/m³" : "";
       s.tile.status.textContent = statusText(t, h);
       s.tile.tempScale.set(t);
       s.tile.humScale.set(h);
@@ -347,7 +349,7 @@
         },
         axes: [
           Object.assign({ values: (u, ticks) => ticks.map((t) => timeOf(t)) }, axis),
-          Object.assign({ size: 48, values: (u, ticks) => ticks.map((t) => t + unit) }, axis),
+          Object.assign({ size: 64, values: (u, ticks) => ticks.map((t) => t + unit) }, axis),
         ],
         series: [{}].concat(sensors.map((s) => ({ label: s.label, stroke: s.color, width: key === "temperature" ? 2.5 : 2 }))),
       };
@@ -355,6 +357,7 @@
     };
     make("chart-temp", "temperature", "°", 1, [COMFORT.tempMin, COMFORT.tempMax], 1, 220);
     make("chart-hum", "humidity", "%", 0, [COMFORT.humMin, COMFORT.humMax], 5, 160, [0, 100]);
+    make("chart-abs", "abs_humidity", " g/m³", 1, [6, 10], 0.5, 160);
   }
 
   function renderChartLegend() {

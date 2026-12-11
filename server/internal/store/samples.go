@@ -17,6 +17,7 @@ type Point struct {
 	TS          int64    `json:"ts"`
 	Temperature float64  `json:"temperature"`
 	Humidity    *float64 `json:"humidity"`
+	AbsHumidity *float64 `json:"abs_humidity"`
 }
 
 // MaxPoints is the maximum number of points returned by Points.
@@ -93,6 +94,7 @@ func (s *Store) Samples(ctx context.Context, deviceID string, from, to int64, li
 // Points returns samples in [from, to], raw for step <= 60, otherwise averaged
 // per step-second bucket (bucket ts = start of the bucket, aligned to the epoch).
 // Null humidity is ignored; a bucket without any humidity stays null.
+// Absolute humidity of a bucket is derived from its averaged temperature and humidity.
 func (s *Store) Points(ctx context.Context, deviceID string, from, to, step int64) ([]Point, error) {
 	var pts []Point
 	if step <= 60 {
@@ -103,6 +105,7 @@ func (s *Store) Points(ctx context.Context, deviceID string, from, to, step int6
 		pts = make([]Point, len(rows))
 		for i, sm := range rows {
 			pts[i] = Point{TS: sm.TS, Temperature: sm.Temperature, Humidity: sm.Humidity}
+			pts[i].AbsHumidity = AbsoluteHumidity(sm.Temperature, sm.Humidity)
 		}
 	} else {
 		rows, err := s.db.QueryContext(ctx,
@@ -122,6 +125,7 @@ func (s *Store) Points(ctx context.Context, deviceID string, from, to, step int6
 			if h.Valid {
 				p.Humidity = &h.Float64
 			}
+			p.AbsHumidity = AbsoluteHumidity(p.Temperature, p.Humidity)
 			pts = append(pts, p)
 		}
 		if err := rows.Err(); err != nil {

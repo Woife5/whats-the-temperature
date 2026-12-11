@@ -38,13 +38,14 @@ The browser sends the session cookie automatically. Timestamps are unix seconds.
 | Request | Response |
 | --- | --- |
 | `GET /api/devices/<id>` | `{"id":"wtt-a3f9","name":"Wolfgang's office","last_seen_at":1762700000,"online":true,"public":false,"logged_in":true}` |
-| `GET /api/devices/<id>/latest` | `{"ts":1762700000,"temperature":22.4,"humidity":47.2,"rssi":-61}` or `404 {"error":"no_data"}` |
-| `GET /api/devices/<id>/samples?from=&to=&step=` | `{"from":…,"to":…,"step":300,"points":[{"ts":…,"temperature":22.4,"humidity":47.2}, …]}` |
+| `GET /api/devices/<id>/latest` | `{"ts":1762700000,"temperature":22.4,"humidity":47.2,"abs_humidity":9.37,"rssi":-61}` or `404 {"error":"no_data"}` |
+| `GET /api/devices/<id>/samples?from=&to=&step=` | `{"from":…,"to":…,"step":300,"points":[{"ts":…,"temperature":22.4,"humidity":47.2,"abs_humidity":9.37}, …]}` |
 | `GET /api/dashboards` | `[{"name":"alice","public":true}, …]` (login required) |
 | `GET /api/session` | `{"logged_in":false}` (always allowed) |
 
 - `online` means a sample arrived within the last 180 s.
 - `humidity` can be `null` (sensor missing). `temperature` is always present.
+- `abs_humidity` is the absolute humidity in g/m³, calculated by the server from `temperature` and `humidity` (`null` when `humidity` is). For bucketed samples it is calculated from the bucket averages.
 - `samples`: `from < to` is required. `step` absent or ≤ 60 returns raw rows (one per minute); larger values return averages per `step`-second bucket. Points are ascending by `ts`; gaps mean no data.
 - **Limit: at most 10 000 points per response**, otherwise `400`. Pick a `step` so that `(to - from) / max(step, 60) ≤ 10000` (e.g. 30 days need `step ≥ 300`).
 - Private and unknown devices look the same without login (`401`).

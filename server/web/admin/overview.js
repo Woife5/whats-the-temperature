@@ -35,6 +35,7 @@
       ? el("dl", { className: "values" }, [
           value("Temperature", fmt(latest.temperature, 1, " °C")),
           value("Humidity", fmt(latest.humidity, 0, " %")),
+          value("Absolute", fmt(latest.abs_humidity, 1, " g/m³")),
         ])
       : el("p", { className: "muted", textContent: "No data yet" });
     return el("a", { className: "card tile", href: "/device/" + encodeURIComponent(d.id) + "/" }, [
