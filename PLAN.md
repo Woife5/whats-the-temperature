@@ -240,14 +240,14 @@ All changes take effect immediately on the running server (same DB file).
 ### 6.3 Behaviour
 
 ```
-BOOT        serial log (incl. reset reason), sensors init, register WIFI_NETWORKS with ESP8266WiFiMulti
-CONNECTING  retry forever (strongest known network wins)
-RUNNING     every 60 s:
-              read GY-21 (skip cycle on NaN), clamp humidity to [0,100]
+BOOT        serial log (incl. reset reason), sensors init, register WIFI_NETWORKS with ESP8266WiFiMulti, radio off
+CYCLE       every 60 s:
+              read GY-21 while the radio is off (skip cycle on NaN), clamp humidity to [0,100]
+              radio on, connect (strongest known network wins, 15 s timeout; none -> skip cycle)
               build JSON with snprintf, sign the exact bytes (`experimental::crypto::SHA256::hmac` from the core's `Crypto.h`), POST
               204           -> failures = 0
               otherwise     -> up to 3 quick retries (within the cycle), then failures++
-            WiFi lost -> CONNECTING
+              radio off (keeps the ESP8266 from heating the sensor)
             failures >= 6 or uptime >= 24 h -> ESP.restart()
 LED         slow blink = looking for WiFi; off = OK; double blink = uploads or sensor failing
 ```

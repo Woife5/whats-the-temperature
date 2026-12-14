@@ -1,6 +1,6 @@
 # Collector
 
-ESP8266 firmware that measures temperature and humidity and POSTs a signed sample to the server every 60 s (plain HTTP, HMAC-SHA256 over the body, see `PLAN.md` §4.2).
+ESP8266 firmware that measures temperature and humidity and POSTs a signed sample to the server every 60 s (plain HTTP, HMAC-SHA256 over the body, see `PLAN.md` §4.2). WiFi is only switched on for the upload, so the board doesn't warm up the sensor.
 
 ## Parts
 
@@ -44,7 +44,7 @@ pio device monitor         # serial log, 115200 baud
 
 | LED                            | Meaning                                    |
 | ------------------------------ | ------------------------------------------ |
-| Slow blink (1 s)               | Looking for WiFi                           |
+| Slow blink (1 s)               | No WiFi found (retries every minute)       |
 | Off                            | All good                                   |
 | Double blink per minute        | Connected, but uploads (or sensor) failing |
 

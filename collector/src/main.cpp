@@ -1,4 +1,5 @@
 // What's the Temperature collector: GY-21 -> signed HTTP POST every 60 s.
+// The radio is only on for the upload, so the board stays cool next to the sensor.
 // Behaviour: see PLAN.md §6.3 and README.md.
 
 #if !__has_include("secrets.h")
@@ -14,7 +15,7 @@
 #define API_PORT 80
 #endif
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 
 #include <Adafruit_HTU21DF.h>
 #include <Arduino.h>
@@ -31,7 +32,7 @@ namespace {
 
 constexpr uint32_t kSampleIntervalMs = 60UL * 1000;
 constexpr uint32_t kMaxUptimeMs = 24UL * 60 * 60 * 1000;
-constexpr uint32_t kWifiConnectTimeoutMs = 10UL * 1000;
+constexpr uint32_t kWifiConnectTimeoutMs = 15UL * 1000;
 constexpr uint16_t kHttpTimeoutMs = 5000;
 constexpr uint32_t kRetryDelayMs = 1000;
 constexpr int kRetries = 3;
@@ -43,11 +44,8 @@ struct WifiNetwork {
 };
 const WifiNetwork kNetworks[] = WIFI_NETWORKS;
 
-enum class State { Connecting, Running };
-
 Adafruit_HTU21DF htu;
 ESP8266WiFiMulti wifiMulti;
-State state = State::Connecting;
 bool sensorOk = false;
 uint32_t lastSampleAt = 0;
 bool sampledOnce = false;
@@ -73,7 +71,22 @@ int post(const char *body, int len, const char *signature) {
   return code;
 }
 
+void radioOff() {
+  WiFi.disconnect(true);
+  WiFi.forceSleepBegin();
+}
+
+bool connectWifi() {
+  WiFi.mode(WIFI_STA);  // also wakes the modem from forced sleep
+  WiFi.hostname(DEVICE_ID);
+  if (wifiMulti.run(kWifiConnectTimeoutMs) != WL_CONNECTED) return false;
+  Serial.printf("[wifi] connected to %s, ip %s, rssi %d\n", WiFi.SSID().c_str(),
+                WiFi.localIP().toString().c_str(), WiFi.RSSI());
+  return true;
+}
+
 void sampleAndUpload() {
+  // Read before the radio is on, while the board is coolest.
   if (!sensorOk) sensorOk = htu.begin();  // sensor may have been missing at boot
   float temperature = htu.readTemperature();
   float humidity = htu.readHumidity();
@@ -85,12 +98,22 @@ void sampleAndUpload() {
   }
   humidity = constrain(humidity, 0.0f, 100.0f);
 
+  Serial.println("[wifi] connecting");
+  if (!connectWifi()) {
+    Serial.println("[wifi] no known network, skipping cycle");
+    led::searching();
+    radioOff();
+    return;
+  }
+  led::off();
+
   int rssi = constrain(WiFi.RSSI(), -127, 0);
 
   char body[160];
   int len = formatBody(body, sizeof(body), temperature, humidity, rssi, FW_VERSION);
   if (len < 0) {
     Serial.println("[upload] body too long");
+    radioOff();
     return;
   }
 
@@ -109,6 +132,7 @@ void sampleAndUpload() {
     Serial.printf("[upload] attempt %d failed: %d %s\n", attempt + 1, code,
                   code < 0 ? HTTPClient::errorToString(code).c_str() : "");
   }
+  radioOff();
 
   if (code == HTTP_CODE_NO_CONTENT) {
     failures = 0;
@@ -136,44 +160,24 @@ void setup() {
   Serial.printf("[boot] GY-21 %s\n", sensorOk ? "found" : "NOT found");
 
   WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.hostname(DEVICE_ID);
+  radioOff();
   for (const WifiNetwork &n : kNetworks) {
     wifiMulti.addAP(n.ssid, n.password);
     Serial.printf("[boot] known network: %s\n", n.ssid);
   }
 
-  Serial.println("[wifi] connecting");
   led::searching();
 }
 
 void loop() {
   if (millis() >= kMaxUptimeMs) restart("daily restart");
 
-  switch (state) {
-    case State::Connecting:
-      if (wifiMulti.run(kWifiConnectTimeoutMs) == WL_CONNECTED) {
-        Serial.printf("[wifi] connected to %s, ip %s, rssi %d\n", WiFi.SSID().c_str(),
-                      WiFi.localIP().toString().c_str(), WiFi.RSSI());
-        led::off();
-        state = State::Running;
-      }
-      break;
-
-    case State::Running:
-      if (WiFi.status() != WL_CONNECTED) {
-        Serial.println("[wifi] lost, reconnecting");
-        led::searching();
-        state = State::Connecting;
-        break;
-      }
-      if (!sampledOnce || millis() - lastSampleAt >= kSampleIntervalMs) {
-        sampledOnce = true;
-        lastSampleAt = millis();
-        sampleAndUpload();
-      }
-      break;
+  if (!sampledOnce || millis() - lastSampleAt >= kSampleIntervalMs) {
+    sampledOnce = true;
+    lastSampleAt = millis();
+    sampleAndUpload();
   }
+  delay(100);
 }
 
 #endif  // __has_include("secrets.h")
