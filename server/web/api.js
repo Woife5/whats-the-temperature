@@ -38,7 +38,16 @@
     };
   }
 
+  // absHumidity returns the water vapour density in g/m³ for a temperature in °C and a
+  // relative humidity in % (Magnus formula), or null when humidity is missing.
+  function absHumidity(temperature, humidity) {
+    if (temperature == null || humidity == null) return null;
+    const saturation = 6.112 * Math.exp((17.67 * temperature) / (temperature + 243.5)); // hPa
+    return (saturation * humidity * 2.1674) / (273.15 + temperature);
+  }
+
   window.wtt = {
+    absHumidity,
     dashboards: () => get("/api/dashboards"),
     session: () => get("/api/session"),
     me: () => get("/api/me"),
