@@ -62,6 +62,7 @@ await kitchen.range(24, 300);                // last 24 h, 5-min averages
 await wtt.session();                         // {logged_in}
 await wtt.me();                              // {username, admin} (login required)
 await wtt.dashboards();                      // all dashboards (login required)
+wtt.absHumidity(22.4, 47.2);                 // absolute humidity in g/m³ (null without humidity)
 ```
 
 - `wtt.of(id)` helpers return **`null`** on `401`, `404` or `no_data`, so a private device just shows as "–" for visitors instead of redirecting them. Other errors throw.
