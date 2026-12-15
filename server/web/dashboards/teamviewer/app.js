@@ -3,8 +3,9 @@
 
   // ---- Settings: change freely ------------------------------------------
   const DEVICES = [
-    { id: "teamviewer", label: "Alpha", color: "#0e8ee9" },
-    { id: "teamviewer-beta", label: "Bravo", color: "#cf56c2" },
+    { id: "teamviewer", label: "Alpha", floor: "2nd floor", color: "#0e8ee9" },
+    { id: "teamviewer-beta", label: "Bravo", floor: "2nd floor", color: "#cf56c2" },
+    { id: "teamviewer-gamma", label: "Charlie", floor: "1st floor", color: "#e8862a" },
   ];
   const COMFORT = { tempMin: 19, tempMax: 25, humMin: 40, humMax: 70 }; // Austrian workplace regulation (AStV)
   const OFFICE_HOURS = { days: [1, 2, 3, 4, 5], from: 7.5, to: 17 }; // Mon–Fri, 07:30–17:00 (hours, 7.5 = 07:30)
@@ -86,6 +87,7 @@
       const tile = el("div", "card tile");
       tile.style.setProperty("--dev", s.color);
       const name = el("div", "tile-name", s.label);
+      if (s.floor) name.append(el("span", "tile-floor", s.floor));
       const values = el("div", "tile-values");
       const temp = el("span", "tile-temp", "–");
       const hum = el("span", "tile-hum", "–");

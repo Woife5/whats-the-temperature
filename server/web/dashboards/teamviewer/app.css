@@ -22,7 +22,7 @@
 }
 
 main {
-  max-width: 1100px;
+  max-width: 1400px;
 }
 
 .tv-head {
@@ -31,14 +31,6 @@ main {
   justify-content: space-between;
   gap: 16px;
   margin: 8px 0 16px;
-}
-
-.tv-brand {
-  color: var(--tv-blue);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 0.85rem;
 }
 
 .tv-head h1 {
@@ -79,6 +71,15 @@ main {
   text-transform: uppercase;
   font-size: 0.85rem;
   color: var(--dev);
+}
+
+.tile-floor {
+  margin-left: 8px;
+  color: var(--muted);
+}
+
+.tile-floor::before {
+  content: "· ";
 }
 
 .tile-values {
@@ -372,7 +373,7 @@ main {
 
 .week-row {
   display: grid;
-  grid-template-columns: 6.5em 1fr 7em;
+  grid-template-columns: 6.5em 1fr 10.5em;
   align-items: center;
   gap: 10px;
   font-size: 0.9rem;
