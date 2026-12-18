@@ -304,6 +304,16 @@ main {
   height: 12px;
 }
 
+.chart-views {
+  display: flex;
+  gap: 6px;
+}
+
+.chart-views button {
+  padding: 4px 12px;
+  font-weight: 600;
+}
+
 #chart-legend .key::before {
   width: 14px;
   height: 3px;
