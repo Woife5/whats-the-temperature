@@ -31,11 +31,15 @@
   const OFFLINE_AFTER = 180;
   const sensors = DEVICES.map((d) => Object.assign({ api: wtt.of(d.id), latest: null, tile: null }, d));
   const charts = [];
-  let chartData = null;
+  let dayData = null; // { today, points: 5-minute points per sensor }
+  let weekPoints = null; // BLOCK points per sensor before today
+  let monthPoints = null; // hourly points per sensor, loaded when the 30-day view is opened
+  let view = "today";
 
   const fmt = (v, d) => (v == null ? "–" : v.toFixed(d));
   const nowSec = () => Math.floor(Date.now() / 1000);
   const timeOf = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const dayOf = (ts) => new Date(ts * 1000).toLocaleDateString([], { weekday: "short", day: "numeric" });
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
   function midnight(offsetDays) {
@@ -247,40 +251,59 @@
   // ---- Today ----------------------------------------------------------------
   async function loadDay() {
     const today = midnight(0);
-    const [fine, coarse] = await Promise.all([
-      Promise.all(sensors.map((s) => s.api.samples({ from: today, to: nowSec(), step: 300 }).catch(() => null))),
-      Promise.all(sensors.map((s) => s.api.samples({ from: today, to: nowSec(), step: BLOCK }).catch(() => null))),
-    ]);
+    const res = await Promise.all(sensors.map((s) => s.api.samples({ from: today, to: nowSec(), step: 300 }).catch(() => null)));
+    dayData = { today, points: res.map((r) => withAbs(r ? r.points : [])) };
     renderStrips(
       today,
-      sensors.map((s, i) => ({ s, blocks: blocksFor(coarse[i] ? coarse[i].points : [], today) })),
+      sensors.map((s, i) => ({ s, blocks: blocksFor(toBlocks(dayData.points[i]), today) })),
     );
-    fine.forEach((r) => r && r.points.forEach((p) => (p.abs_humidity = wtt.absHumidity(p.temperature, p.humidity))));
-    chartData = { today, points: fine.map((r) => (r ? r.points : [])) };
     drawCharts();
+  }
+
+  function withAbs(points) {
+    points.forEach((p) => (p.abs_humidity = wtt.absHumidity(p.temperature, p.humidity)));
+    return points;
+  }
+
+  // Averages 5-minute points into BLOCK points, like the server does with step=BLOCK.
+  function toBlocks(points) {
+    const groups = new Map();
+    for (const p of points) {
+      const ts = p.ts - (p.ts % BLOCK);
+      if (!groups.has(ts)) groups.set(ts, []);
+      groups.get(ts).push(p);
+    }
+    const avg = (vals) => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null);
+    return [...groups].map(([ts, ps]) => {
+      const temperature = avg(ps.map((p) => p.temperature));
+      const humidity = avg(ps.map((p) => p.humidity).filter((h) => h != null));
+      return { ts, temperature, humidity, abs_humidity: wtt.absHumidity(temperature, humidity) };
+    });
   }
 
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
 
-  function officeHoursPlugin() {
+  function officeHoursPlugin(days) {
     return {
       hooks: {
         drawClear: (u) => {
-          if (!isOfficeDay(chartData.today)) return;
-          const x0 = u.valToPos(chartData.today + OFFICE_HOURS.from * 3600, "x", true);
-          const x1 = u.valToPos(chartData.today + OFFICE_HOURS.to * 3600, "x", true);
           u.ctx.save();
           u.ctx.fillStyle = "rgba(14, 142, 233, 0.12)";
-          u.ctx.fillRect(x0, u.bbox.top, x1 - x0, u.bbox.height);
+          for (const day of days) {
+            if (!isOfficeDay(day)) continue;
+            const x0 = u.valToPos(day + OFFICE_HOURS.from * 3600, "x", true);
+            const x1 = u.valToPos(day + OFFICE_HOURS.to * 3600, "x", true);
+            u.ctx.fillRect(x0, u.bbox.top, x1 - x0, u.bbox.height);
+          }
           u.ctx.restore();
         },
       },
     };
   }
 
-  function tooltipPlugin(unit, digits) {
+  function tooltipPlugin(unit, digits, tipTime) {
     let tip;
     return {
       hooks: {
@@ -297,7 +320,7 @@
             return;
           }
           tip.innerHTML =
-            `<div class="chart-tip-time">${timeOf(u.data[0][i])}</div>` +
+            `<div class="chart-tip-time">${tipTime(u.data[0][i])}</div>` +
             sensors
               .map((s, k) => (vals[k] == null ? "" : `<div><i style="background:${s.color}"></i>${s.label} <b>${vals[k].toFixed(digits)} ${unit}</b></div>`))
               .join("");
@@ -318,10 +341,24 @@
 
   function drawCharts() {
     while (charts.length) charts.pop().destroy();
-    if (!chartData) return;
-    const { today, points } = chartData;
+    if (!dayData) return;
+    const today = dayData.today;
+    const week = view === "week";
+    const month = view === "month";
+    if ((week && !weekPoints) || (month && !monthPoints)) return;
+    const pastDays = month ? 30 : week ? 7 : 0;
+    const step = month ? 3600 : week ? BLOCK : 300;
+    const from = midnight(-pastDays);
+    const to = today + DAY;
+    const points = month ? monthPoints : week ? weekPoints.map((pts, i) => pts.concat(toBlocks(dayData.points[i]))) : dayData.points;
+    const days = [];
+    for (let d = -pastDays; d <= 0; d++) days.push(midnight(d));
     const xs = [];
-    for (let t = today; t < today + DAY; t += 300) xs.push(t);
+    for (let t = from; t < to; t += step) xs.push(t);
+    const multiDay = pastDays > 0;
+    const mondays = days.filter((d) => new Date(d * 1000).getDay() === 1);
+    const tipTime = multiDay ? (ts) => dayOf(ts) + " " + timeOf(ts) : timeOf;
+    const xValues = multiDay ? (u, ticks) => ticks.map((t) => dayOf(t)) : (u, ticks) => ticks.map((t) => timeOf(t));
     const series = (key) =>
       points.map((pts) => {
         const m = new Map(pts.map((p) => [p.ts, p[key]]));
@@ -336,9 +373,9 @@
         height,
         legend: { show: false },
         cursor: { sync: { key: "tv-today" }, drag: { x: false, y: false }, points: { size: 7 } },
-        plugins: [officeHoursPlugin(), tooltipPlugin(unit, digits)],
+        plugins: [officeHoursPlugin(days), tooltipPlugin(unit, digits, tipTime)],
         scales: {
-          x: { time: true, range: [today, today + DAY] },
+          x: { time: true, range: [from, to] },
           y: {
             range: (u, dmin, dmax) => {
               let a = (dmin == null ? fallback[0] : dmin) - pad;
@@ -352,7 +389,7 @@
           },
         },
         axes: [
-          Object.assign({ values: (u, ticks) => ticks.map((t) => timeOf(t)) }, axis),
+          Object.assign({ values: xValues }, multiDay ? { splits: () => (month ? mondays : days) } : {}, axis),
           Object.assign({ size: 64, values: (u, ticks) => ticks.map((t) => t + unit) }, axis),
         ],
         series: [{}].concat(sensors.map((s) => ({ label: s.label, stroke: s.color, width: key === "temperature" ? 2.5 : 2 }))),
@@ -362,6 +399,18 @@
     make("chart-temp", "temperature", "°", 1, [COMFORT.tempMin, COMFORT.tempMax], 1, 220);
     make("chart-hum", "humidity", "%", 0, [COMFORT.humMin, COMFORT.humMax], 5, 160, [0, 100]);
     make("chart-abs", "abs_humidity", " g/m³", 1, [6, 10], 0.5, 160);
+  }
+
+  function initChartViews() {
+    const buttons = $("chart-views").querySelectorAll("button");
+    for (const b of buttons) {
+      b.addEventListener("click", () => {
+        view = b.dataset.view;
+        buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        drawCharts();
+        if (view === "month" && !monthPoints) safe(loadMonth)();
+      });
+    }
   }
 
   function renderChartLegend() {
@@ -382,9 +431,13 @@
       const start = midnight(-i);
       if (isOfficeDay(start)) days.push(start);
     }
-    const from = days[days.length - 1];
+    const from = Math.min(days[days.length - 1], midnight(-7)); // also covers the "Last 7 days" chart
     const to = midnight(0);
     const res = await Promise.all(sensors.map((s) => s.api.samples({ from, to, step: BLOCK }).catch(() => null)));
+    weekPoints = res.map((r) => withAbs(r ? r.points : []));
+    if (view === "week") drawCharts();
+    if (view === "month") await loadMonth();
+    else monthPoints = null; // reloaded when the 30-day view is opened again
     const box = $("week");
     box.replaceChildren();
     for (const start of days) {
@@ -406,6 +459,12 @@
     }
   }
 
+  async function loadMonth() {
+    const res = await Promise.all(sensors.map((s) => s.api.samples({ from: midnight(-30), to: nowSec(), step: 3600 }).catch(() => null)));
+    monthPoints = res.map((r) => withAbs(r ? r.points : []));
+    if (view === "month") drawCharts();
+  }
+
   async function loadSession() {
     const s = await wtt.session().catch(() => null);
     $("login").hidden = !!(s && s.logged_in);
@@ -424,6 +483,7 @@
   buildTiles();
   renderStripLegend();
   renderChartLegend();
+  initChartViews();
   renderClock();
   safe(loadSession)();
   safe(loadLatest)();

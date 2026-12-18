@@ -32,7 +32,11 @@
 
     <section class="card block">
       <div class="block-head">
-        <h2>Today</h2>
+        <div class="chart-views" id="chart-views">
+          <button type="button" data-view="today" aria-pressed="true">Today</button>
+          <button type="button" data-view="week">Last 7 days</button>
+          <button type="button" data-view="month">Last 30 days</button>
+        </div>
         <div class="legend" id="chart-legend"></div>
       </div>
       <div class="chart-label">Temperature</div>
